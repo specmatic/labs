@@ -535,15 +535,11 @@ def _run_command(
     stderr_thread.start()
 
     finished_streams = 0
-    timed_out = False
     deadline = time.monotonic() + timeout_seconds
 
     try:
         while finished_streams < 2:
             if process.poll() is None and time.monotonic() > deadline:
-                timed_out = True
-                process.kill()
-                process.wait()
                 raise subprocess.TimeoutExpired(
                     cmd=command,
                     timeout=timeout_seconds,
@@ -564,19 +560,15 @@ def _run_command(
 
             target_stream = sys.stdout if stream_name == "stdout" else sys.stderr
             print(chunk, end="", file=target_stream, flush=True)
+
+        returncode = process.wait(timeout=max(0, deadline - time.monotonic()))
     except Exception:
         process.kill()
         process.wait()
         raise
-
-    try:
-        returncode = process.wait(timeout=0)
     finally:
         stdout_thread.join(timeout=1)
         stderr_thread.join(timeout=1)
-        if not timed_out and process.poll() is None:
-            process.kill()
-            process.wait()
 
     return subprocess.CompletedProcess(
         args=command,

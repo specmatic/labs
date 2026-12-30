@@ -21,6 +21,7 @@ from validate_readme_commands import (
     PreflightRequirements,
     RunReport,
     _expected_output_matches,
+    _run_command,
     determine_preflight_requirements,
     derive_final_cleanup_commands,
     load_run_report,
@@ -44,6 +45,25 @@ from validate_readme_commands import (
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = ROOT_DIR / ".github" / "workflows" / "validate_readme_commands.py"
+
+
+class RunCommandTests(unittest.TestCase):
+    def test_waits_for_process_after_output_streams_close(self) -> None:
+        completed = _run_command(
+            command="exec 1>&- 2>&-; exec sleep 0.2",
+            cwd=ROOT_DIR,
+            timeout_seconds=5,
+        )
+
+        self.assertEqual(completed.returncode, 0)
+
+    def test_enforces_deadline_after_output_streams_close(self) -> None:
+        with self.assertRaises(subprocess.TimeoutExpired):
+            _run_command(
+                command="exec 1>&- 2>&-; exec sleep 10",
+                cwd=ROOT_DIR,
+                timeout_seconds=0.2,
+            )
 
 
 class GitRepoTestCase(unittest.TestCase):
@@ -1008,10 +1028,11 @@ class MainTests(GitRepoTestCase):
                 check=False,
             )
 
-        self.assertEqual(completed.returncode, 0)
-        self.assertIn("BEGIN command #1", completed.stdout)
-        self.assertIn("Command #1 output:", completed.stdout)
-        self.assertIn("END command #1 (exit 0)", completed.stdout)
+        output = f"\nstdout:\n{completed.stdout}\nstderr:\n{completed.stderr}"
+        self.assertEqual(completed.returncode, 0, msg=output)
+        self.assertIn("BEGIN command #1", completed.stdout, msg=output)
+        self.assertIn("Command #1 output:", completed.stdout, msg=output)
+        self.assertIn("END command #1 (exit 0)", completed.stdout, msg=output)
 
     def test_main_resets_lab_changed_files_by_default(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
