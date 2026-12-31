@@ -31,7 +31,7 @@ The application uses three security schemes:
 - **Basic Authentication (GET endpoints)**: Requires valid username/password credentials.
 - **API Key (DELETE endpoints)**: Requires a valid `X-API-Key` header.
 
-The Order API also requires Specmatic to present a trusted client certificate during the mTLS negotiation. This is configured under `runOptions.openapi.cert` in [`specmatic.yaml`](specmatic.yaml). The certificates under [`certs/`](./certs) are public, demo-only fixtures and must not be reused outside this lab.
+The Order API also requires Specmatic to present a trusted client certificate during the mTLS negotiation. This is configured under `runOptions.openapi.cert` in [`specmatic.yaml`](specmatic.yaml). Keycloak runs over HTTPS with mTLS as well, and Specmatic's `before` fixture client certificate is configured under `runOptions.openapi.fixtures.http.certificates` in [`specmatic.yaml`](specmatic.yaml). The certificates under [`certs/`](./certs) are public, demo-only fixtures and must not be reused outside this lab.
 
 The OpenAPI contract defines these schemes:
 

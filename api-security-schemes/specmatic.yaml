@@ -47,6 +47,16 @@ components:
             alias: specmatic-client
             password: ${SPECMATIC_CLIENT_KEY_PASSWORD:changeit}
           keyStorePassword: ${SPECMATIC_CLIENT_KEYSTORE_PASSWORD:changeit}
+        fixtures:
+          http:
+            certificates:
+              - baseUrl: ${KEYCLOAK_BASE_URL:https://keycloak:8443}
+                clientCert:
+                  keyStore:
+                    file: ${SPECMATIC_CLIENT_KEYSTORE:./certs/specmatic-client.jks}
+                    alias: specmatic-client
+                    password: ${SPECMATIC_CLIENT_KEY_PASSWORD:changeit}
+                  keyStorePassword: ${SPECMATIC_CLIENT_KEYSTORE_PASSWORD:changeit}
         specs:
           - spec:
               id: orderApiSpec
