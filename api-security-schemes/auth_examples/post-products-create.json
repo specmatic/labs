@@ -6,7 +6,7 @@
         "scenarios": "all"
       },
       "http-request": {
-        "baseUrl": "${KEYCLOAK_BASE_URL:http://keycloak:8080}",
+        "baseUrl": "${KEYCLOAK_BASE_URL:https://keycloak:8443}",
         "path": "/realms/specmatic/protocol/openid-connect/token",
         "method": "POST",
         "headers": {

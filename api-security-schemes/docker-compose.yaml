@@ -33,23 +33,36 @@ services:
       - "8200:8200"
 
   keycloak:
-    image: quay.io/keycloak/keycloak:22.0.5
-    command: start-dev --import-realm
+    image: quay.io/keycloak/keycloak:26.8.3
+    command: start --import-realm --db=dev-file --http-enabled=false --hostname-strict=false
     environment:
       KEYCLOAK_IMPORT: /opt/keycloak/data/import/specmatic-realm.json
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: Keycloak-Admin!2026
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: Keycloak-Admin!2026
+      KC_HOSTNAME: https://keycloak:8443
+      KC_HTTPS_KEY_STORE_FILE: /certs/keycloak-server.p12
+      KC_HTTPS_KEY_STORE_PASSWORD: changeit
+      KC_HTTPS_TRUST_STORE_FILE: /certs/server-truststore.jks
+      KC_HTTPS_TRUST_STORE_PASSWORD: changeit
+      KC_HTTPS_CLIENT_AUTH: required
     healthcheck:
-      test:
-        ["CMD", "bash", "-lc", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /realms/specmatic/.well-known/openid-configuration HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q '200 OK'"]
+      test: >-
+        java -Djavax.net.ssl.keyStore=/certs/specmatic-client.jks
+        -Djavax.net.ssl.keyStorePassword=changeit
+        -Djavax.net.ssl.trustStore=/certs/compose-truststore.p12
+        -Djavax.net.ssl.trustStorePassword=changeit
+        /opt/keycloak/HttpsHealthCheck.java
+        https://keycloak:8443/realms/specmatic/.well-known/openid-configuration
       interval: 5s
-      timeout: 3s
+      timeout: 5s
       retries: 18
       start_period: 10s
     volumes:
-      - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak/specmatic-realm.json:/opt/keycloak/data/import/specmatic-realm.json:ro
+      - ./keycloak/HttpsHealthCheck.java:/opt/keycloak/HttpsHealthCheck.java:ro
+      - ./certs:/certs:ro
     ports:
-      - "8083:8080"
+      - "8083:8443"
 
   order-api:
     image: specmaticdemo/specmatic-order-api-java-with-oauth:latest
@@ -57,8 +70,13 @@ services:
       keycloak:
         condition: service_healthy
     environment:
+      JAVA_TOOL_OPTIONS: >-
+        -Djavax.net.ssl.keyStore=/certs/specmatic-client.jks
+        -Djavax.net.ssl.keyStorePassword=changeit
+        -Djavax.net.ssl.trustStore=/certs/compose-truststore.p12
+        -Djavax.net.ssl.trustStorePassword=changeit
       SPRING_PROFILES_ACTIVE: prod
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://keycloak:8080/realms/specmatic
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: https://keycloak:8443/realms/specmatic
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES: order-api
       SERVER_SSL_KEY_STORE: file:/certs/server-keystore.jks
       SERVER_SSL_KEY_STORE_PASSWORD: changeit
@@ -93,7 +111,7 @@ services:
         condition: service_healthy
     environment:
       APP_BASE_URL: https://order-api:8443
-      KEYCLOAK_BASE_URL: http://keycloak:8080
+      KEYCLOAK_BASE_URL: https://keycloak:8443
       SPECMATIC_CLIENT_KEYSTORE: /usr/src/app/api-security-schemes/certs/specmatic-client.jks
       GITHUB_HEAD_REF: ${GITHUB_HEAD_REF:-}
       GITHUB_REF_NAME: ${GITHUB_REF_NAME:-}
